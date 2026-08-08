@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { CalendarDays, Clock3, Download, Settings, Sparkles, Upload } from 'lucide-react'
+import { CalendarDays, Clock3, Download, MonitorSmartphone, Settings, Sparkles, Upload } from 'lucide-react'
 import { createBlankSchedule } from './data/blankSchedule'
 import { applyImport, clearScheduleKeepStaff, normalizeSchedule } from './lib/normalizeSchedule'
 import { loadSettings, matchesShortcut, saveSettings, type AppSettings } from './lib/settings'
@@ -9,6 +9,7 @@ import type { AppTab, BoardMode, ScheduleMonth } from './lib/types'
 import { ExportPanel } from './components/ExportPanel'
 import { HoursPanel } from './components/HoursPanel'
 import { ImportPanel } from './components/ImportPanel'
+import { InstallPanel } from './components/InstallPanel'
 import { PlanPanel } from './components/PlanPanel'
 import { ScheduleBoard } from './components/ScheduleBoard'
 import { SettingsPanel } from './components/SettingsPanel'
@@ -19,6 +20,7 @@ const TABS: { id: AppTab; label: string; icon: typeof CalendarDays }[] = [
   { id: 'import', label: '匯入', icon: Upload },
   { id: 'export', label: '匯出', icon: Download },
   { id: 'hours', label: '時數', icon: Clock3 },
+  { id: 'install', label: '安裝', icon: MonitorSmartphone },
   { id: 'settings', label: '設定', icon: Settings },
 ]
 
@@ -226,6 +228,9 @@ export default function App() {
         </div>
         <div className={`no-print ${tab === 'hours' ? '' : 'hidden'}`}>
           <HoursPanel schedule={schedule} />
+        </div>
+        <div className={`no-print ${tab === 'install' ? '' : 'hidden'}`}>
+          <InstallPanel />
         </div>
         <div className={`no-print ${tab === 'settings' ? '' : 'hidden'}`}>
           <SettingsPanel

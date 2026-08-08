@@ -63,6 +63,13 @@ export interface ScheduleMonth {
   }
 }
 
-export type AppTab = 'board' | 'plan' | 'import' | 'export' | 'hours' | 'settings'
+export type AppTab =
+  | 'board'
+  | 'plan'
+  | 'import'
+  | 'export'
+  | 'hours'
+  | 'install'
+  | 'settings'
 
 export type BoardMode = 'edit' | 'browse'

@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Deploy web + desktop
 
 on:
   push:
@@ -6,16 +6,16 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: true
 
 jobs:
-  build:
+  pages:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,8 +31,8 @@ jobs:
         with:
           path: dist
 
-  deploy:
-    needs: build
+  deploy-pages:
+    needs: pages
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -40,3 +40,32 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:desktop
+      - name: Publish desktop release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-v${{ github.run_number }}
+          name: Desktop v${{ github.run_number }}
+          body: |
+            Windows 桌面版（可下載安裝到本機）
+
+            - `WorkSchedule-Setup.exe` 安裝版
+            - `WorkSchedule-Portable.exe` 免安裝版
+
+            網頁／PWA（手機、平板、電腦安裝）：https://zuneway.github.io/work-schedule/
+          files: |
+            release/WorkSchedule-Setup.exe
+            release/WorkSchedule-Portable.exe
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

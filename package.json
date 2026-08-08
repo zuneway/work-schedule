@@ -3,9 +3,17 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "main": "electron/main.cjs",
+  "description": "班表小幫手 — 排班與時數工具",
+  "author": "zuneway",
   "scripts": {
     "dev": "vite",
+    "dev:desktop": "concurrently -k \"vite --port 5173 --strictPort\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "icons": "node scripts/generate-icons.mjs",
+    "prebuild": "node scripts/generate-icons.mjs",
     "build": "node scripts/sync-tesseract.mjs && tsc --noEmit && vite build",
+    "build:web": "npm run build",
+    "build:desktop": "node scripts/build-desktop.mjs",
     "preview": "vite preview",
     "postinstall": "node scripts/sync-tesseract.mjs",
     "sync:tesseract": "node scripts/sync-tesseract.mjs"
@@ -27,8 +35,48 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.6.0",
+    "concurrently": "^10.0.4",
+    "electron": "^43.3.0",
+    "electron-builder": "^26.15.3",
     "tailwindcss": "^4.1.11",
     "typescript": "~5.8.3",
-    "vite": "^7.0.4"
+    "vite": "^7.0.4",
+    "vite-plugin-pwa": "^1.3.0",
+    "wait-on": "^9.1.0"
+  },
+  "build": {
+    "appId": "com.zuneway.workschedule",
+    "productName": "班表小幫手",
+    "copyright": "Copyright © zuneway",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "public/icons/icon-256.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "WorkSchedule-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "WorkSchedule-Portable.${ext}"
+    }
   }
 }
