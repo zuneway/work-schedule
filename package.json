@@ -77,6 +77,7 @@
     },
     "portable": {
       "artifactName": "WorkSchedule-Portable.${ext}"
-    }
+    },
+    "publish": null
   }
 }
