@@ -1,0 +1,193 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fredoka", "Noto Sans TC", sans-serif;
+  --font-body: "Noto Sans TC", "Fredoka", sans-serif;
+
+  --color-foam: #e8f6f1;
+  --color-mint: #3fad8c;
+  --color-mint-deep: #2a8f72;
+  --color-peach: #ff8f6b;
+  --color-peach-soft: #ffe1d6;
+  --color-ink: #1f2a2e;
+  --color-mist: #f3faf7;
+  --color-cloud: #ffffff;
+  --color-line: #d5ebe3;
+  --color-sun: #ffd56a;
+  --color-berry: #e85d75;
+  --color-sky: #7ec8e3;
+  --color-lilac: #c4b5fd;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  color: var(--color-ink);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #dff7ef 0%, transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, #ffe8df 0%, transparent 50%),
+    radial-gradient(700px 400px at 50% 100%, #e7f4ff 0%, transparent 45%),
+    linear-gradient(180deg, #f7fcfa 0%, #eef8f4 100%);
+  background-attachment: fixed;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  background-image: radial-gradient(rgba(63, 173, 140, 0.12) 1px, transparent 1px);
+  background-size: 22px 22px;
+  z-index: 0;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes floaty {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+.anim-float {
+  animation: floaty 4.5s ease-in-out infinite;
+}
+
+.anim-pop {
+  animation: pop-in 0.45s ease-out both;
+}
+
+.anim-wiggle:hover {
+  animation: wiggle 0.45s ease-in-out;
+}
+
+.scrollbar-soft::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+
+.scrollbar-soft::-webkit-scrollbar-thumb {
+  background: #b7ddd0;
+  border-radius: 999px;
+}
+
+.scrollbar-soft::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 年月：看起來像一般標題文字，仍可編輯 */
+.ym-plain {
+  appearance: textfield;
+  -moz-appearance: textfield;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  outline: none;
+  box-shadow: none;
+  border-radius: 0;
+  line-height: inherit;
+  overflow: visible;
+}
+
+.ym-plain-year {
+  width: 5.75ch;
+  min-width: 5.75ch;
+}
+
+.ym-plain-month {
+  width: 3ch;
+  min-width: 3ch;
+}
+
+/* 畫面用 input；匯出／列印改顯示純文字，避免 2026 末位被裁切 */
+.ym-static {
+  display: none;
+}
+
+.is-exporting .ym-static,
+body.printing-schedule .ym-static {
+  display: inline;
+}
+
+.is-exporting .ym-plain,
+body.printing-schedule .ym-plain {
+  display: none;
+}
+
+.ym-plain::-webkit-outer-spin-button,
+.ym-plain::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.ym-plain:focus {
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+  }
+
+  body::before {
+    display: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  #board-panel {
+    display: block !important;
+  }
+
+  #schedule-export-root {
+    break-inside: avoid;
+  }
+
+  #schedule-export-root .overflow-auto {
+    overflow: visible !important;
+  }
+}

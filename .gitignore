@@ -1,0 +1,16 @@
+node_modules
+dist
+.DS_Store
+*.local
+.vite
+.npm-cache
+# 大型 Tesseract 語系檔（npm 套件 / sync 產生，勿進版控）
+*.traineddata
+*.traineddata.gz
+# 由 npm postinstall / sync:tesseract 產生
+public/tesseract/
+# OCR 除錯裁切（保留班表原圖）
+fixtures/*
+!fixtures/schedule.jpg
+!fixtures/schedule.png
+!fixtures/.gitkeep
