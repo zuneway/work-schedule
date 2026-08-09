@@ -59,7 +59,7 @@ export function CleaningPanel({ schedule, onToast }: Props) {
     setConfig({ ...config, assignments: next })
   }
 
-  async function withCapture<T>(kind: 'export' | 'print', run: () => Promise<T>): Promise<T> {
+  async function withCapture<T>(_kind: 'export' | 'print', run: () => Promise<T>): Promise<T> {
     flushSync(() => setCapturing(true))
     try {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))

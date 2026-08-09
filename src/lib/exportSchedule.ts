@@ -272,7 +272,7 @@ function toA4LandscapePng(source: HTMLCanvasElement): string {
 /**
  * 產生與「匯出圖檔」相同的 PNG（A4 比例、自動列高、四周 1cm 白邊）。
  */
-export async function buildScheduleExportPng(schedule: ScheduleMonth): Promise<string> {
+export async function buildScheduleExportPng(_schedule: ScheduleMonth): Promise<string> {
   return withBoardReady(async (root) => {
     root.classList.add('is-exporting', 'is-a4-export')
     const restoreScroll = expandForCapture(root)
