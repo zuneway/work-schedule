@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { CalendarDays, Clock3, Download, MonitorSmartphone, Settings, Sparkles, Upload } from 'lucide-react'
+import { CalendarDays, Clock3, Download, Droplets, Settings, Sparkles, Upload, Wallet } from 'lucide-react'
 import { createBlankSchedule } from './data/blankSchedule'
 import { applyImport, clearScheduleKeepStaff, normalizeSchedule } from './lib/normalizeSchedule'
 import { loadSettings, matchesShortcut, saveSettings, type AppSettings } from './lib/settings'
 import { loadSchedule, saveSchedule } from './lib/storage'
 import type { AppTab, BoardMode, ScheduleMonth } from './lib/types'
+import { BonusPanel } from './components/BonusPanel'
+import { CleaningPanel } from './components/CleaningPanel'
 import { ExportPanel } from './components/ExportPanel'
 import { HoursPanel } from './components/HoursPanel'
 import { ImportPanel } from './components/ImportPanel'
-import { InstallPanel } from './components/InstallPanel'
 import { PlanPanel } from './components/PlanPanel'
 import { ScheduleBoard } from './components/ScheduleBoard'
 import { SettingsPanel } from './components/SettingsPanel'
@@ -20,15 +21,22 @@ const TABS: { id: AppTab; label: string; icon: typeof CalendarDays }[] = [
   { id: 'import', label: '匯入', icon: Upload },
   { id: 'export', label: '匯出', icon: Download },
   { id: 'hours', label: '時數', icon: Clock3 },
-  { id: 'install', label: '安裝', icon: MonitorSmartphone },
+  { id: 'bonus', label: '獎金', icon: Wallet },
+  { id: 'cleaning', label: '清潔', icon: Droplets },
   { id: 'settings', label: '設定', icon: Settings },
 ]
+
+const TOP_REVEAL_PX = 16
+
+function canHoverReveal(): boolean {
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches
+}
 
 export default function App() {
   const [tab, setTab] = useState<AppTab>('board')
   const [boardKey, setBoardKey] = useState(0)
-  const [boardMode, setBoardMode] = useState<BoardMode>('edit')
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings())
+  const [boardMode, setBoardMode] = useState<BoardMode>('edit')
   const [recordingShortcut, setRecordingShortcut] = useState(false)
   const [schedule, setSchedule] = useState<ScheduleMonth>(() => {
     const saved = loadSchedule()
@@ -36,9 +44,25 @@ export default function App() {
   })
   const [toast, setToast] = useState<string | null>(null)
   const [importBackup, setImportBackup] = useState<ScheduleMonth | null>(null)
+  /** 原本工作列已滾出畫面 */
+  const [navOffscreen, setNavOffscreen] = useState(false)
+  /** 滾出後，由頂部喚出的浮動工作列 */
+  const [dockOpen, setDockOpen] = useState(false)
   const scheduleRef = useRef(schedule)
   const recordingRef = useRef(recordingShortcut)
   const settingsRef = useRef(settings)
+  const tabRef = useRef(tab)
+  const navRef = useRef<HTMLElement | null>(null)
+  const navOffscreenRef = useRef(false)
+  const overDockRef = useRef(false)
+  /** 各分頁上次視窗捲動位置 */
+  const windowScrollByTab = useRef<Partial<Record<AppTab, number>>>({})
+  /** 班表表格內捲動 */
+  const boardInnerScroll = useRef({ left: 0, top: 0 })
+
+  useEffect(() => {
+    tabRef.current = tab
+  }, [tab])
 
   useEffect(() => {
     scheduleRef.current = schedule
@@ -71,6 +95,101 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  useEffect(() => {
+    const el = navRef.current
+    if (!el) return
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const off = !entry.isIntersecting
+        navOffscreenRef.current = off
+        setNavOffscreen(off)
+        if (!off) {
+          overDockRef.current = false
+          setDockOpen(false)
+        }
+      },
+      { threshold: 0 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!canHoverReveal()) return
+
+    function onMove(e: MouseEvent) {
+      if (!navOffscreenRef.current) return
+      if (e.clientY <= TOP_REVEAL_PX) {
+        setDockOpen(true)
+        return
+      }
+      if (!overDockRef.current) setDockOpen(false)
+    }
+
+    window.addEventListener('mousemove', onMove)
+    return () => window.removeEventListener('mousemove', onMove)
+  }, [])
+
+  function saveTabView(id: AppTab) {
+    windowScrollByTab.current[id] =
+      window.scrollY || document.documentElement.scrollTop || 0
+    if (id === 'board') {
+      const el = document.querySelector<HTMLElement>('.schedule-scroll')
+      if (el) {
+        boardInnerScroll.current = { left: el.scrollLeft, top: el.scrollTop }
+      }
+    }
+  }
+
+  function restoreTabView(id: AppTab) {
+    const y = windowScrollByTab.current[id] ?? 0
+    requestAnimationFrame(() => {
+      window.scrollTo(0, y)
+      if (id !== 'board') return
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>('.schedule-scroll')
+        if (!el) return
+        el.scrollLeft = boardInnerScroll.current.left
+        el.scrollTop = boardInnerScroll.current.top
+      })
+    })
+  }
+
+  function switchTab(next: AppTab) {
+    if (next === tabRef.current) return
+    saveTabView(tabRef.current)
+    setRecordingShortcut(false)
+    setTab(next)
+  }
+
+  useEffect(() => {
+    restoreTabView(tab)
+  }, [tab])
+
+  function renderTabs(compact?: boolean) {
+    return TABS.map((t) => {
+      const Icon = t.icon
+      const active = tab === t.id
+      return (
+        <button
+          key={t.id}
+          type="button"
+          onClick={() => switchTab(t.id)}
+          className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-medium whitespace-nowrap transition ${
+            active
+              ? 'bg-mint text-white shadow-sm'
+              : compact
+                ? 'bg-cloud/90 text-ink/70 border border-line hover:bg-mist'
+                : 'bg-cloud/75 text-ink/70 border border-line hover:bg-mist'
+          }`}
+        >
+          <Icon size={16} />
+          {t.label}
+        </button>
+      )
+    })
+  }
+
   function replaceSchedule(
     next: ScheduleMonth,
     options?: { toastText?: string; goToBoard?: boolean },
@@ -79,7 +198,12 @@ export default function App() {
     flushSync(() => {
       setSchedule(normalized)
       setBoardKey((k) => k + 1)
-      if (options?.goToBoard) setTab('board')
+      if (options?.goToBoard && tabRef.current !== 'board') {
+        saveTabView(tabRef.current)
+        setTab('board')
+      } else if (options?.goToBoard) {
+        setTab('board')
+      }
     })
     scheduleRef.current = normalized
     saveSchedule(normalized)
@@ -176,31 +300,45 @@ export default function App() {
           </button>
         </div>
 
-        <nav className="mt-5 flex gap-2 overflow-x-auto scrollbar-soft pb-1">
-          {TABS.map((t) => {
-            const Icon = t.icon
-            const active = tab === t.id
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  setRecordingShortcut(false)
-                  setTab(t.id)
-                }}
-                className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-medium whitespace-nowrap transition ${
-                  active
-                    ? 'bg-mint text-white shadow-sm'
-                    : 'bg-cloud/75 text-ink/70 border border-line hover:bg-mist'
-                }`}
-              >
-                <Icon size={16} />
-                {t.label}
-              </button>
-            )
-          })}
+        <nav
+          ref={navRef}
+          className="mt-5 flex gap-2 overflow-x-auto scrollbar-soft pb-1"
+        >
+          {renderTabs()}
         </nav>
       </header>
+
+      {/* 工作列滾出畫面後：頂部感應 + 浮動工作列 */}
+      {navOffscreen && (
+        <>
+          <div
+            className="no-print fixed inset-x-0 top-0 z-[60] h-3"
+            onMouseEnter={() => {
+              if (canHoverReveal()) setDockOpen(true)
+            }}
+            aria-hidden
+          />
+          <div
+            className={`no-print fixed inset-x-0 top-0 z-50 transition-transform duration-200 ease-out ${
+              dockOpen ? 'translate-y-0' : '-translate-y-full pointer-events-none'
+            }`}
+            onMouseEnter={() => {
+              overDockRef.current = true
+              setDockOpen(true)
+            }}
+            onMouseLeave={() => {
+              overDockRef.current = false
+              setDockOpen(false)
+            }}
+          >
+            <div className="border-b border-line/80 bg-mist/95 backdrop-blur-md shadow-sm">
+              <nav className="max-w-[1400px] mx-auto px-4 md:px-8 py-2.5 flex gap-2 overflow-x-auto scrollbar-soft">
+                {renderTabs(true)}
+              </nav>
+            </div>
+          </div>
+        </>
+      )}
 
       <main>
         <div id="board-panel" className={tab === 'board' ? '' : 'hidden'}>
@@ -208,13 +346,16 @@ export default function App() {
             key={boardKey}
             schedule={schedule}
             mode={boardMode}
+            settings={settings}
             onModeChange={handleBoardModeChange}
             onChange={update}
           />
         </div>
-        <div className={`no-print ${tab === 'plan' ? '' : 'hidden'}`}>
-          <PlanPanel schedule={schedule} onChange={update} />
-        </div>
+        {tab === 'plan' && (
+          <div className="no-print">
+            <PlanPanel schedule={schedule} onChange={update} />
+          </div>
+        )}
         <div className={`no-print ${tab === 'import' ? '' : 'hidden'}`}>
           <ImportPanel
             schedule={schedule}
@@ -229,8 +370,11 @@ export default function App() {
         <div className={`no-print ${tab === 'hours' ? '' : 'hidden'}`}>
           <HoursPanel schedule={schedule} />
         </div>
-        <div className={`no-print ${tab === 'install' ? '' : 'hidden'}`}>
-          <InstallPanel />
+        <div className={`no-print ${tab === 'bonus' ? '' : 'hidden'}`}>
+          <BonusPanel schedule={schedule} />
+        </div>
+        <div className={`no-print ${tab === 'cleaning' ? '' : 'hidden'}`}>
+          <CleaningPanel schedule={schedule} onToast={setToast} />
         </div>
         <div className={`no-print ${tab === 'settings' ? '' : 'hidden'}`}>
           <SettingsPanel
@@ -238,6 +382,7 @@ export default function App() {
             onChange={setSettings}
             recording={recordingShortcut}
             onRecordingChange={setRecordingShortcut}
+            onToast={setToast}
           />
         </div>
       </main>

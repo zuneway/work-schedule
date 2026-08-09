@@ -41,6 +41,23 @@ export interface ScheduleColors {
   duty: string
 }
 
+/** 自動排班／問題排班規則（可增刪） */
+export type ShiftRuleOp = 'min' | 'max'
+export type ShiftRuleShift = 'A' | 'P' | 'OFF'
+/** all＝全員；intern＝實習生；其餘＝RowStyle.id */
+export type ShiftRuleScope = 'all' | 'intern' | (string & {})
+
+export interface ShiftRule {
+  id: string
+  label: string
+  enabled: boolean
+  op: ShiftRuleOp
+  shift: ShiftRuleShift
+  /** 人數門檻（至少／最多） */
+  count: number
+  scope: ShiftRuleScope
+}
+
 export interface ScheduleMonth {
   year: number
   month: number
@@ -54,6 +71,8 @@ export interface ScheduleMonth {
   colors?: ScheduleColors
   /** 列底色與名稱（可自訂增刪） */
   rowStyles?: RowStyle[]
+  /** 自動排班／問題排班規則（可自訂增刪） */
+  shiftRules?: ShiftRule[]
   notes: {
     shiftA: string
     shiftP: string
@@ -69,7 +88,8 @@ export type AppTab =
   | 'import'
   | 'export'
   | 'hours'
-  | 'install'
+  | 'bonus'
+  | 'cleaning'
   | 'settings'
 
 export type BoardMode = 'edit' | 'browse'

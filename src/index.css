@@ -154,6 +154,216 @@ body.printing-schedule .ym-plain {
   display: none;
 }
 
+/* 畫面隱藏、匯出／列印才顯示（純檢視文字） */
+.view-export-only {
+  display: none !important;
+}
+
+.is-exporting .view-export-only,
+body.printing-schedule .view-export-only {
+  display: flex !important;
+}
+
+.is-exporting .view-export-only.view-export-block,
+body.printing-schedule .view-export-only.view-export-block {
+  display: block !important;
+}
+
+/* 匯出圖檔：列高由 --export-row-h 自動偵測（對齊 A4）；無白邊 */
+#schedule-export-root.is-a4-export {
+  --export-row-h: 28px;
+  --export-event-h: 28px;
+  --export-badge: 20px;
+  --export-event-font: 12px;
+  --export-name-font: 13px;
+  --export-group-font: 11px;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #fff !important;
+  gap: 0 !important;
+}
+#schedule-export-root.is-a4-export .no-export {
+  display: none !important;
+}
+#schedule-export-root.is-a4-export .schedule-scroll {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #fff !important;
+  margin: 0 !important;
+}
+#schedule-export-root.is-a4-export .rounded-2xl.bg-peach-soft {
+  display: none !important;
+}
+#schedule-export-root.is-a4-export > .flex > div > p {
+  display: none !important;
+}
+#schedule-export-root.is-a4-export > .flex {
+  margin: 0 !important;
+  padding: 0 0 2px !important;
+  gap: 0 !important;
+}
+#schedule-export-root.is-a4-export h2 {
+  margin: 0 !important;
+  line-height: 1.1 !important;
+  padding: 0 !important;
+}
+#schedule-export-root.is-a4-export.space-y-4 > :not([hidden]) ~ :not([hidden]),
+#schedule-export-root.is-a4-export .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 2px !important;
+}
+
+#schedule-export-root.is-a4-export td.sticky,
+#schedule-export-root.is-a4-export th.sticky {
+  min-width: 9.75rem !important;
+  width: 9.75rem !important;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+/* 列高／班別跟著 --export-* 變數；自動對齊 A4 */
+#schedule-export-root.is-a4-export th,
+#schedule-export-root.is-a4-export td {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  padding-left: 1px !important;
+  padding-right: 1px !important;
+  overflow: hidden !important;
+}
+#schedule-export-root.is-a4-export .min-h-11 {
+  min-height: var(--export-row-h) !important;
+  height: var(--export-row-h) !important;
+  max-height: var(--export-row-h) !important;
+  border-radius: 0.35rem !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+/* 活動文字橫向；字級隨列高 */
+#schedule-export-root.is-a4-export .event-export-label,
+#schedule-export-root.is-a4-export .min-h-9 {
+  min-height: var(--export-event-h) !important;
+  height: var(--export-event-h) !important;
+  max-height: var(--export-event-h) !important;
+  padding: 1px 0 !important;
+  border-radius: 0.3rem !important;
+  overflow: hidden !important;
+  font-size: var(--export-event-font) !important;
+  line-height: 1.15 !important;
+  writing-mode: horizontal-tb !important;
+  text-orientation: mixed !important;
+  white-space: normal !important;
+  word-break: break-all !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+/* 姓名＋職稱同一列橫排（不含值日生等 block 顯示） */
+#schedule-export-root.is-a4-export .view-export-only:not(.view-export-block):not(.event-export-label) {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 0.35rem !important;
+  padding: 0 !important;
+  min-width: 0 !important;
+}
+#schedule-export-root.is-a4-export .export-staff-name {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  writing-mode: horizontal-tb !important;
+  font-size: var(--export-name-font) !important;
+  line-height: 1.2 !important;
+  min-width: 0 !important;
+}
+#schedule-export-root.is-a4-export .export-group-label {
+  flex: 0 1 auto !important;
+  white-space: nowrap !important;
+  writing-mode: horizontal-tb !important;
+  text-orientation: mixed !important;
+  font-size: var(--export-group-font) !important;
+  line-height: 1.2 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+#schedule-export-root.is-a4-export tbody td {
+  height: var(--export-row-h) !important;
+  max-height: var(--export-row-h) !important;
+}
+#schedule-export-root.is-a4-export thead th {
+  height: auto !important;
+  line-height: 1.1 !important;
+}
+#schedule-export-root.is-a4-export .shift-badge-code {
+  height: var(--export-badge) !important;
+  width: var(--export-badge) !important;
+  min-width: var(--export-badge) !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  font-size: calc(var(--export-badge) * 0.5) !important;
+  line-height: 1 !important;
+  padding: 0 !important;
+}
+#schedule-export-root.is-a4-export .shift-badge-custom {
+  max-width: 100% !important;
+  max-height: 100% !important;
+  font-size: max(6px, calc(var(--export-badge) * 0.35)) !important;
+  line-height: 1.05 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+#schedule-export-root.is-a4-export .shift-badge-empty {
+  font-size: calc(var(--export-badge) * 0.45) !important;
+  line-height: 1 !important;
+}
+#schedule-export-root.is-a4-export table {
+  table-layout: fixed !important;
+}
+#schedule-export-root.is-a4-export th.min-w-11,
+#schedule-export-root.is-a4-export tbody td:not(.sticky) {
+  min-width: 2.35rem !important;
+  width: 2.35rem !important;
+  max-width: 2.35rem !important;
+}
+
+/* 匯出／列印：展開完整表格、隱藏拖動條、取消 sticky 裁切 */
+.is-exporting #schedule-export-root,
+body.printing-schedule #schedule-export-root {
+  width: max-content;
+  max-width: none;
+}
+
+.is-exporting .schedule-scroll,
+body.printing-schedule .schedule-scroll {
+  overflow: visible !important;
+  max-width: none !important;
+  max-height: none !important;
+  width: max-content !important;
+  height: auto !important;
+  scrollbar-width: none !important;
+}
+
+.is-exporting .schedule-scroll::-webkit-scrollbar,
+body.printing-schedule .schedule-scroll::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.is-exporting .sticky,
+body.printing-schedule .sticky {
+  position: static !important;
+  left: auto !important;
+  top: auto !important;
+  z-index: auto !important;
+}
+
 .ym-plain::-webkit-outer-spin-button,
 .ym-plain::-webkit-inner-spin-button {
   -webkit-appearance: none;
@@ -167,8 +377,15 @@ body.printing-schedule .ym-plain {
 }
 
 @media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+
   body {
     background: #fff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   body::before {
@@ -179,15 +396,48 @@ body.printing-schedule .ym-plain {
     display: none !important;
   }
 
+  /* Ctrl+P 後備：強制顯示班表並縮成 A4 寬 */
   #board-panel {
     display: block !important;
+    position: static !important;
+    left: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
   }
 
   #schedule-export-root {
+    width: 100% !important;
+    max-width: 100% !important;
     break-inside: avoid;
   }
 
+  #schedule-export-root .schedule-scroll,
   #schedule-export-root .overflow-auto {
     overflow: visible !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  #schedule-export-root table {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed !important;
+    font-size: 5.5pt !important;
+  }
+
+  #schedule-export-root th,
+  #schedule-export-root td {
+    min-width: 0 !important;
+    padding: 0.2mm !important;
+  }
+
+  #schedule-export-root th:first-child,
+  #schedule-export-root td:first-child {
+    width: 14mm !important;
+  }
+
+  #schedule-export-root .min-h-11 {
+    min-height: 3.6mm !important;
   }
 }

@@ -13,12 +13,14 @@ export function StaffManager({ schedule, onChange, compact = false }: Props) {
   const rowStyles = useMemo(() => resolveRowStyles(schedule), [schedule.rowStyles, schedule.colors])
   const defaultGroup = rowStyles.find((s) => s.id === 'fulltime')?.id ?? rowStyles[0]?.id ?? 'fulltime'
   const [name, setName] = useState('')
-  const [group, setGroup] = useState(defaultGroup)
+  /** 新增列：職稱預設空白，新增後清空 */
+  const [group, setGroup] = useState('')
 
   function handleAdd() {
-    if (!name.trim()) return
+    if (!name.trim() || !group) return
     onChange(addStaff(schedule, name, group))
     setName('')
+    setGroup('')
   }
 
   return (
@@ -46,10 +48,11 @@ export function StaffManager({ schedule, onChange, compact = false }: Props) {
           className="flex-1 min-w-36 rounded-2xl border border-line bg-mist px-3 py-2.5 text-sm"
         />
         <select
-          value={rowStyles.some((s) => s.id === group) ? group : defaultGroup}
+          value={rowStyles.some((s) => s.id === group) ? group : ''}
           onChange={(e) => setGroup(e.target.value)}
           className="rounded-2xl border border-line bg-mist px-3 py-2.5 text-sm max-w-44"
         >
+          <option value="">選擇職稱</option>
           {rowStyles.map((g) => (
             <option key={g.id} value={g.id}>
               {g.label}
@@ -59,7 +62,8 @@ export function StaffManager({ schedule, onChange, compact = false }: Props) {
         <button
           type="button"
           onClick={handleAdd}
-          className="rounded-2xl bg-mint px-4 py-2.5 text-white text-sm font-medium hover:brightness-105"
+          disabled={!name.trim() || !group}
+          className="rounded-2xl bg-mint px-4 py-2.5 text-white text-sm font-medium hover:brightness-105 disabled:opacity-40"
         >
           新增
         </button>

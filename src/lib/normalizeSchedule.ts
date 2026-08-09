@@ -1,5 +1,6 @@
 import { mergeColors } from './colors'
 import { DEFAULT_ROW_STYLES, normalizeStaffGroup, resolveRowStyles } from './staffGroups'
+import { resolveShiftRules } from './shiftRules'
 import { splitDutyPrefix } from './importShared'
 import type { ScheduleMonth } from './types'
 
@@ -31,6 +32,7 @@ export function normalizeSchedule(input: ScheduleMonth): ScheduleMonth {
     events: Array.isArray(input.events) ? input.events : [],
     dutyByDay: { ...(input.dutyByDay ?? {}) },
     rowStyles: rowStyles.length ? rowStyles : structuredClone(DEFAULT_ROW_STYLES),
+    shiftRules: resolveShiftRules(input),
     colors,
     notes: {
       shiftA: input.notes?.shiftA || 'A 班 10:30–18:30',
@@ -88,6 +90,8 @@ export function applyImport(
     cells,
     events: incoming.events,
     dutyByDay: incoming.dutyByDay,
+    // 規則沿用目前班表（不因匯入覆寫）
+    shiftRules: base.shiftRules,
     notes: {
       ...base.notes,
       pNote: incoming.notes.pNote || base.notes.pNote,

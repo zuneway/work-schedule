@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx'
+import { nextDownloadFilename, scheduleExportBaseName } from './downloadName'
 import { daysInMonth } from './hours'
 import {
   detectYearMonth,
@@ -88,7 +89,10 @@ export function exportScheduleToExcel(schedule: ScheduleMonth): void {
   const ws = XLSX.utils.aoa_to_sheet([header, ...body])
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, '班表')
-  XLSX.writeFile(wb, `${schedule.year}-${String(schedule.month).padStart(2, '0')}-班表.xlsx`)
+  XLSX.writeFile(
+    wb,
+    nextDownloadFilename(scheduleExportBaseName(schedule.year, schedule.month), 'xlsx'),
+  )
 }
 
 function cellToExcel(cell: DayCell | undefined): string {

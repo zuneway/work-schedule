@@ -41,7 +41,7 @@ export function InstallPanel() {
   }
 
   return (
-    <div className="anim-pop space-y-5 max-w-3xl">
+    <div className="space-y-5">
       <section className="rounded-3xl border border-line bg-cloud/85 p-5">
         <h2 className="font-display text-2xl text-mint-deep mb-1">安裝到裝置</h2>
         <p className="text-sm text-ink/60 mb-5">

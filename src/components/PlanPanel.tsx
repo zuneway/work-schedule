@@ -1,15 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  SHIFT_RULES,
+  autoFillLeave,
   autoFillShifts,
   checkHolidayOverlap,
   checkShiftRules,
+  clearStaffLeave,
   clearWorkKeepLeave,
   markDaysOff,
 } from '../lib/planner'
 import { daysInMonth, isWeekend, weekdayLabel } from '../lib/hours'
+import {
+  addShiftRule,
+  buildShiftRuleLabel,
+  createShiftRule,
+  removeShiftRule,
+  resolveShiftRules,
+  updateShiftRule,
+} from '../lib/shiftRules'
 import { resolveRowStyles } from '../lib/staffGroups'
-import type { ScheduleMonth } from '../lib/types'
+import type { ScheduleMonth, ShiftRule, ShiftRuleOp, ShiftRuleShift } from '../lib/types'
 import { StaffManager } from './StaffManager'
 
 interface Props {
@@ -22,23 +31,21 @@ export function PlanPanel({ schedule, onChange }: Props) {
     () => resolveRowStyles(schedule),
     [schedule.rowStyles, schedule.colors],
   )
-  const [selectedStaff, setSelectedStaff] = useState<string[]>(() =>
-    schedule.staff.map((s) => s.id),
-  )
+  const [selectedStaff, setSelectedStaff] = useState<string[]>([])
   const [selectedDays, setSelectedDays] = useState<number[]>([])
-  const [overlapGroups, setOverlapGroups] = useState<string[]>(() =>
-    resolveRowStyles(schedule).map((r) => r.id),
-  )
+  const [overlapGroups, setOverlapGroups] = useState<string[]>([])
   const [minOverlap, setMinOverlap] = useState(2)
   const [autoMode, setAutoMode] = useState<'name' | 'title'>('name')
-  const [autoStaff, setAutoStaff] = useState<string[]>(() =>
-    schedule.staff.map((s) => s.id),
-  )
-  const [autoTitles, setAutoTitles] = useState<string[]>(() =>
-    resolveRowStyles(schedule)
-      .filter((r) => !r.skipAutoShift)
-      .map((r) => r.id),
-  )
+  const [autoStaff, setAutoStaff] = useState<string[]>([])
+  const [autoTitles, setAutoTitles] = useState<string[]>([])
+  const [leaveMode, setLeaveMode] = useState<'name' | 'title'>('name')
+  const [leaveStaff, setLeaveStaff] = useState<string[]>([])
+  const [leaveTitles, setLeaveTitles] = useState<string[]>([])
+  const [leaveDaysPerPerson, setLeaveDaysPerPerson] = useState(8)
+  const [leavePreferWeekend, setLeavePreferWeekend] = useState(true)
+  const [leaveResultMsg, setLeaveResultMsg] = useState<string | null>(null)
+  const [clearLeaveStaff, setClearLeaveStaff] = useState<string[]>([])
+  const [clearLeaveMsg, setClearLeaveMsg] = useState<string | null>(null)
 
   const overlaps = useMemo(
     () =>
@@ -48,6 +55,7 @@ export function PlanPanel({ schedule, onChange }: Props) {
       }),
     [schedule, overlapGroups, minOverlap],
   )
+  const shiftRules = useMemo(() => resolveShiftRules(schedule), [schedule.shiftRules])
   const shiftIssues = useMemo(() => checkShiftRules(schedule), [schedule])
   const issuesByRule = useMemo(() => {
     const map = new Map<string, typeof shiftIssues>()
@@ -65,38 +73,53 @@ export function PlanPanel({ schedule, onChange }: Props) {
     [rowStyles],
   )
 
+  const [draftOp, setDraftOp] = useState<ShiftRuleOp>('min')
+  const [draftShift, setDraftShift] = useState<ShiftRuleShift>('A')
+  const [draftCount, setDraftCount] = useState(1)
+  const [draftScope, setDraftScope] = useState<ShiftRule['scope']>('all')
+
+  function patchRule(id: string, patch: Partial<Omit<ShiftRule, 'id'>>) {
+    onChange(updateShiftRule(schedule, id, patch))
+  }
+
+  function handleAddRule() {
+    const draft = createShiftRule(
+      { op: draftOp, shift: draftShift, count: draftCount, scope: draftScope },
+      rowStyles,
+    )
+    onChange(addShiftRule(schedule, draft))
+  }
+
+  const staffIdsKey = schedule.staff.map((s) => s.id).join('|')
+  const rowStyleIdsKey = rowStyles.map((r) => r.id).join('|')
+
+  // 人員／職稱異動時只清掉失效選項，不自動勾選
   useEffect(() => {
-    const ids = new Set(schedule.staff.map((s) => s.id))
-    const sync = (prev: string[]) => {
-      const kept = prev.filter((id) => ids.has(id))
-      const added = schedule.staff.map((s) => s.id).filter((id) => !prev.includes(id))
-      return [...kept, ...added]
-    }
-    setSelectedStaff(sync)
-    setAutoStaff(sync)
-  }, [schedule.staff])
+    const ids = new Set(staffIdsKey ? staffIdsKey.split('|') : [])
+    setSelectedStaff((prev) => prev.filter((id) => ids.has(id)))
+    setAutoStaff((prev) => prev.filter((id) => ids.has(id)))
+    setLeaveStaff((prev) => prev.filter((id) => ids.has(id)))
+    setClearLeaveStaff((prev) => prev.filter((id) => ids.has(id)))
+  }, [staffIdsKey])
 
   useEffect(() => {
-    const ids = rowStyles.map((r) => r.id)
-    const idSet = new Set(ids)
-    const sync = (prev: string[]) => {
-      const kept = prev.filter((id) => idSet.has(id))
-      const added = ids.filter((id) => !prev.includes(id))
-      return [...kept, ...added]
-    }
-    setOverlapGroups(sync)
-    setAutoTitles((prev) => {
-      const kept = prev.filter((id) => idSet.has(id))
-      const added = ids.filter((id) => !prev.includes(id) && !rowStyles.find((r) => r.id === id)?.skipAutoShift)
-      return [...kept, ...added]
-    })
-  }, [rowStyles])
+    const idSet = new Set(rowStyleIdsKey ? rowStyleIdsKey.split('|') : [])
+    setOverlapGroups((prev) => prev.filter((id) => idSet.has(id)))
+    setAutoTitles((prev) => prev.filter((id) => idSet.has(id)))
+    setLeaveTitles((prev) => prev.filter((id) => idSet.has(id)))
+  }, [rowStyleIdsKey])
 
   const autoTargetIds = useMemo(() => {
     if (autoMode === 'name') return autoStaff
     const titles = new Set(autoTitles)
     return schedule.staff.filter((s) => titles.has(s.group)).map((s) => s.id)
   }, [autoMode, autoStaff, autoTitles, schedule.staff])
+
+  const leaveTargetIds = useMemo(() => {
+    if (leaveMode === 'name') return leaveStaff
+    const titles = new Set(leaveTitles)
+    return schedule.staff.filter((s) => titles.has(s.group)).map((s) => s.id)
+  }, [leaveMode, leaveStaff, leaveTitles, schedule.staff])
 
   function toggleStaff(id: string) {
     setSelectedStaff((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
@@ -108,9 +131,65 @@ export function PlanPanel({ schedule, onChange }: Props) {
     )
   }
 
+  function clearLeaveSelections() {
+    setSelectedStaff([])
+    setSelectedDays([])
+  }
+
+  function clearAutoSelections() {
+    setAutoStaff([])
+    setAutoTitles([])
+  }
+
+  function clearAutoLeaveSelections() {
+    setLeaveStaff([])
+    setLeaveTitles([])
+  }
+
   function applyLeave() {
     if (selectedStaff.length === 0 || selectedDays.length === 0) return
     onChange(markDaysOff(schedule, selectedStaff, selectedDays))
+    clearLeaveSelections()
+  }
+
+  function applyAutoFill() {
+    if (autoTargetIds.length === 0) return
+    onChange(autoFillShifts(schedule, { onlyStaffIds: autoTargetIds }))
+    clearAutoSelections()
+  }
+
+  function applyClearWork() {
+    onChange(clearWorkKeepLeave(schedule))
+    clearAutoSelections()
+  }
+
+  function applyAutoLeave() {
+    if (leaveTargetIds.length === 0) return
+    const { schedule: next, added, issues } = autoFillLeave(schedule, {
+      onlyStaffIds: leaveTargetIds,
+      daysPerPerson: leaveDaysPerPerson,
+      preferWeekend: leavePreferWeekend,
+    })
+    onChange(next)
+    clearAutoLeaveSelections()
+    if (issues.length === 0) {
+      setLeaveResultMsg(added > 0 ? `已新增 ${added} 天休假，可到「班表」查看` : '沒有變更')
+    } else {
+      const head =
+        added > 0 ? `已新增 ${added} 天休假，但部分未排滿：` : '未能排滿休假，原因：'
+      setLeaveResultMsg(`${head}\n${issues.map((x, i) => `${i + 1}. ${x}`).join('\n')}`)
+    }
+  }
+
+  function applyClearStaffLeave() {
+    if (clearLeaveStaff.length === 0) return
+    const names = schedule.staff
+      .filter((s) => clearLeaveStaff.includes(s.id))
+      .map((s) => s.name)
+    if (!window.confirm(`確定清空「${names.join('、')}」的所有休假？`)) return
+    onChange(clearStaffLeave(schedule, clearLeaveStaff))
+    setClearLeaveStaff([])
+    setClearLeaveMsg(`已清空 ${names.length} 人的休假`)
   }
 
   return (
@@ -316,15 +395,198 @@ export function PlanPanel({ schedule, onChange }: Props) {
       </section>
 
       <section className="rounded-3xl border border-line bg-cloud/85 p-5">
-        <h2 className="font-display text-2xl text-mint-deep mb-1">自動排班</h2>
+        <h2 className="font-display text-2xl text-mint-deep mb-1">自動排班規則</h2>
         <p className="text-sm text-ink/60 mb-3">
-          休假排完後，對空格自動排 A / P（已排與休假不會被覆蓋）。會盡量符合下方規則。
+          可自行增加／刪除規則；自動排班與下方「問題排班」偵測都會套用目前啟用的規則。
         </p>
-        <ul className="mb-4 space-y-1 text-sm text-ink/70 list-disc pl-5">
-          {SHIFT_RULES.map((r) => (
-            <li key={r.id}>{r.label}</li>
-          ))}
-        </ul>
+
+        <div className="space-y-2 mb-4">
+          {shiftRules.map((r) => {
+            const issueCount = issuesByRule.get(r.id)?.length ?? 0
+            return (
+              <div
+                key={r.id}
+                className={`rounded-2xl border px-3 py-2.5 ${
+                  r.enabled ? 'border-line bg-mist/50' : 'border-line/60 bg-mist/20 opacity-70'
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-ink/60 shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={r.enabled}
+                      onChange={(e) => patchRule(r.id, { enabled: e.target.checked })}
+                      className="rounded border-line"
+                    />
+                    啟用
+                  </label>
+                  <input
+                    value={r.label}
+                    onChange={(e) => patchRule(r.id, { label: e.target.value })}
+                    className="min-w-[10rem] flex-1 rounded-lg border border-transparent bg-cloud/80 px-2 py-1 text-sm font-medium focus:border-mint/40"
+                  />
+                  <button
+                    type="button"
+                    title="刪除規則"
+                    onClick={() => {
+                      if (window.confirm(`刪除規則「${r.label}」？`)) {
+                        onChange(removeShiftRule(schedule, r.id))
+                      }
+                    }}
+                    className="rounded-full h-7 w-7 text-sm text-berry/80 hover:bg-white/80"
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                  <select
+                    value={r.op}
+                    onChange={(e) => {
+                      const op = e.target.value as ShiftRuleOp
+                      const next = { ...r, op }
+                      patchRule(r.id, {
+                        op,
+                        label: buildShiftRuleLabel(next, rowStyles),
+                      })
+                    }}
+                    className="rounded-lg border border-line bg-cloud px-2 py-1"
+                  >
+                    <option value="min">至少</option>
+                    <option value="max">最多</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={0}
+                    max={99}
+                    value={r.count}
+                    onChange={(e) => {
+                      const count = Math.max(0, Number(e.target.value) || 0)
+                      const next = { ...r, count }
+                      patchRule(r.id, {
+                        count,
+                        label: buildShiftRuleLabel(next, rowStyles),
+                      })
+                    }}
+                    className="w-14 rounded-lg border border-line bg-cloud px-2 py-1 text-center"
+                  />
+                  <span>人</span>
+                  <select
+                    value={r.shift}
+                    onChange={(e) => {
+                      const shift = e.target.value as ShiftRuleShift
+                      const next = { ...r, shift }
+                      patchRule(r.id, {
+                        shift,
+                        label: buildShiftRuleLabel(next, rowStyles),
+                      })
+                    }}
+                    className="rounded-lg border border-line bg-cloud px-2 py-1"
+                  >
+                    <option value="A">A 班</option>
+                    <option value="P">P 班</option>
+                    <option value="OFF">休假</option>
+                  </select>
+                  <select
+                    value={r.scope}
+                    onChange={(e) => {
+                      const scope = e.target.value as ShiftRule['scope']
+                      const next = { ...r, scope }
+                      patchRule(r.id, {
+                        scope,
+                        label: buildShiftRuleLabel(next, rowStyles),
+                      })
+                    }}
+                    className="rounded-lg border border-line bg-cloud px-2 py-1"
+                  >
+                    <option value="all">全員</option>
+                    <option value="intern">實習生</option>
+                    {rowStyles.map((rs) => (
+                      <option key={rs.id} value={rs.id}>
+                        {rs.label}
+                      </option>
+                    ))}
+                  </select>
+                  {r.enabled ? (
+                    issueCount > 0 ? (
+                      <span className="text-berry ml-auto">偵測 {issueCount} 筆不符</span>
+                    ) : (
+                      <span className="text-mint-deep ml-auto">偵測通過</span>
+                    )
+                  ) : (
+                    <span className="text-ink/40 ml-auto">未啟用</span>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+          {shiftRules.length === 0 && (
+            <p className="text-sm text-ink/50">尚無規則，請下方新增。</p>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-mint/25 bg-foam/70 p-3 mb-5">
+          <p className="text-xs font-medium text-ink/70 mb-2">新增規則</p>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs mb-2">
+            <select
+              value={draftOp}
+              onChange={(e) => setDraftOp(e.target.value as ShiftRuleOp)}
+              className="rounded-lg border border-line bg-cloud px-2 py-1.5"
+            >
+              <option value="min">至少</option>
+              <option value="max">最多</option>
+            </select>
+            <input
+              type="number"
+              min={0}
+              max={99}
+              value={draftCount}
+              onChange={(e) => setDraftCount(Math.max(0, Number(e.target.value) || 0))}
+              className="w-14 rounded-lg border border-line bg-cloud px-2 py-1.5 text-center"
+            />
+            <span>人</span>
+            <select
+              value={draftShift}
+              onChange={(e) => setDraftShift(e.target.value as ShiftRuleShift)}
+              className="rounded-lg border border-line bg-cloud px-2 py-1.5"
+            >
+              <option value="A">A 班</option>
+              <option value="P">P 班</option>
+              <option value="OFF">休假</option>
+            </select>
+            <select
+              value={draftScope}
+              onChange={(e) => setDraftScope(e.target.value as ShiftRule['scope'])}
+              className="rounded-lg border border-line bg-cloud px-2 py-1.5"
+            >
+              <option value="all">全員</option>
+              <option value="intern">實習生</option>
+              {rowStyles.map((rs) => (
+                <option key={rs.id} value={rs.id}>
+                  {rs.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleAddRule}
+              className="rounded-full bg-mint px-3 py-1.5 text-white hover:brightness-105"
+            >
+              ＋ 新增
+            </button>
+          </div>
+          <p className="text-[11px] text-ink/45">
+            預覽：
+            {buildShiftRuleLabel(
+              { op: draftOp, shift: draftShift, count: draftCount, scope: draftScope },
+              rowStyles,
+            )}
+          </p>
+        </div>
+
+        <h3 className="font-display text-lg text-mint-deep mb-2">執行自動排班</h3>
+        <p className="text-sm text-ink/60 mb-3">
+          休假排完後，對空格自動排 A / P（已排與休假不會被覆蓋）。
+        </p>
 
         <div className="flex gap-2 mb-4">
           <button
@@ -459,7 +721,7 @@ export function PlanPanel({ schedule, onChange }: Props) {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => onChange(autoFillShifts(schedule, { onlyStaffIds: autoTargetIds }))}
+            onClick={applyAutoFill}
             disabled={autoTargetIds.length === 0}
             className="rounded-2xl bg-peach px-4 py-3 text-white font-medium hover:brightness-105 disabled:opacity-40"
           >
@@ -467,7 +729,7 @@ export function PlanPanel({ schedule, onChange }: Props) {
           </button>
           <button
             type="button"
-            onClick={() => onChange(clearWorkKeepLeave(schedule))}
+            onClick={applyClearWork}
             className="rounded-2xl bg-mist px-4 py-3 font-medium hover:bg-line"
           >
             清除班別（保留休假）
@@ -477,9 +739,11 @@ export function PlanPanel({ schedule, onChange }: Props) {
 
       <section className="rounded-3xl border border-berry/25 bg-peach-soft/40 p-5">
         <h2 className="font-display text-2xl text-berry mb-1">問題排班</h2>
-        <p className="text-sm text-ink/60 mb-3">依下列偵測規則檢查目前班表：</p>
+        <p className="text-sm text-ink/60 mb-3">
+          依上方「自動排班規則」中已啟用的項目偵測（新增／刪除／關閉會立刻反映）：
+        </p>
         <ul className="mb-4 space-y-1 text-sm text-ink/75 list-disc pl-5">
-          {SHIFT_RULES.map((r) => {
+          {shiftRules.filter((r) => r.enabled).map((r) => {
             const count = issuesByRule.get(r.id)?.length ?? 0
             return (
               <li key={r.id}>
@@ -492,9 +756,14 @@ export function PlanPanel({ schedule, onChange }: Props) {
               </li>
             )
           })}
+          {shiftRules.filter((r) => r.enabled).length === 0 && (
+            <li className="list-none text-ink/50 -ml-5">目前沒有啟用的偵測規則。</li>
+          )}
         </ul>
 
-        {shiftIssues.length === 0 ? (
+        {shiftRules.filter((r) => r.enabled).length === 0 ? (
+          <p className="text-sm text-ink/50">請先在上方啟用或新增規則。</p>
+        ) : shiftIssues.length === 0 ? (
           <p className="text-sm text-mint-deep">目前沒有偵測到問題排班。</p>
         ) : (
           <div className="rounded-2xl border border-berry/20 bg-cloud/80 px-4 py-3 max-h-64 overflow-auto">
@@ -509,6 +778,249 @@ export function PlanPanel({ schedule, onChange }: Props) {
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-3xl border border-line bg-cloud/85 p-5">
+        <h2 className="font-display text-2xl text-mint-deep mb-1">清空休假</h2>
+        <p className="text-sm text-ink/60 mb-3">
+          選擇人員後，清除其本月所有「休」（不影響 A／P／★）。套用後選項會清空。
+        </p>
+        <div className="flex flex-wrap gap-2 mb-2">
+          <button
+            type="button"
+            onClick={() => setClearLeaveStaff(schedule.staff.map((s) => s.id))}
+            className="text-xs rounded-full bg-mist px-3 py-1 hover:bg-line"
+          >
+            全選
+          </button>
+          <button
+            type="button"
+            onClick={() => setClearLeaveStaff([])}
+            className="text-xs rounded-full bg-mist px-3 py-1 hover:bg-line"
+          >
+            清空
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2 mb-4">
+          {schedule.staff.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() =>
+                setClearLeaveStaff((prev) =>
+                  prev.includes(s.id) ? prev.filter((x) => x !== s.id) : [...prev, s.id],
+                )
+              }
+              className={`rounded-full px-3 py-1.5 text-sm border transition ${
+                clearLeaveStaff.includes(s.id)
+                  ? 'bg-berry text-white border-berry'
+                  : 'bg-cloud border-line text-ink/70'
+              }`}
+            >
+              {s.name}
+              {groupLabel[s.group] ? (
+                <span className="opacity-70 text-xs ml-1">·{groupLabel[s.group]}</span>
+              ) : null}
+            </button>
+          ))}
+          {schedule.staff.length === 0 && (
+            <p className="text-sm text-ink/50">請先在上方新增人員。</p>
+          )}
+        </div>
+        <button
+          type="button"
+          disabled={clearLeaveStaff.length === 0}
+          onClick={applyClearStaffLeave}
+          className="w-full rounded-2xl bg-mist px-4 py-3 font-medium hover:bg-line disabled:opacity-40"
+        >
+          清空選定人員休假
+        </button>
+        {clearLeaveMsg && (
+          <p className="mt-3 text-sm text-mint-deep">{clearLeaveMsg}</p>
+        )}
+      </section>
+
+      <section className="rounded-3xl border border-peach/35 bg-cloud/85 p-5">
+        <h2 className="font-display text-2xl text-peach mb-1">自動排休假</h2>
+        <p className="text-sm text-ink/60 mb-3">
+          每人每個禮拜至少一天假，再補足目標天數。只填空格；A／P／★ 不改。同日上限不放寬，排不滿會顯示原因。套用後選項清空。
+        </p>
+
+        <div className="flex flex-wrap gap-3 mb-4 text-sm">
+          <label className="inline-flex items-center gap-1.5">
+            每人
+            <input
+              type="number"
+              min={0}
+              max={31}
+              value={leaveDaysPerPerson}
+              onChange={(e) =>
+                setLeaveDaysPerPerson(Math.max(0, Math.min(31, Number(e.target.value) || 0)))
+              }
+              className="w-14 rounded-lg border border-line bg-mist px-2 py-1 text-center"
+            />
+            天休假
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-ink/70">
+            <input
+              type="checkbox"
+              checked={leavePreferWeekend}
+              onChange={(e) => setLeavePreferWeekend(e.target.checked)}
+              className="rounded border-line"
+            />
+            優先週末
+          </label>
+        </div>
+
+        <div className="flex gap-2 mb-4">
+          <button
+            type="button"
+            onClick={() => setLeaveMode('name')}
+            className={`rounded-full px-4 py-1.5 text-sm border transition ${
+              leaveMode === 'name'
+                ? 'bg-peach text-white border-peach'
+                : 'bg-mist border-transparent text-ink/70'
+            }`}
+          >
+            依人名
+          </button>
+          <button
+            type="button"
+            onClick={() => setLeaveMode('title')}
+            className={`rounded-full px-4 py-1.5 text-sm border transition ${
+              leaveMode === 'title'
+                ? 'bg-peach text-white border-peach'
+                : 'bg-mist border-transparent text-ink/70'
+            }`}
+          >
+            依職稱
+          </button>
+        </div>
+
+        {leaveMode === 'name' ? (
+          <div className="mb-4">
+            <div className="flex flex-wrap gap-2 mb-2">
+              <button
+                type="button"
+                onClick={() => setLeaveStaff(schedule.staff.map((s) => s.id))}
+                className="text-xs rounded-full bg-mist px-3 py-1 hover:bg-line"
+              >
+                全選
+              </button>
+              <button
+                type="button"
+                onClick={() => setLeaveStaff([])}
+                className="text-xs rounded-full bg-mist px-3 py-1 hover:bg-line"
+              >
+                清空
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {schedule.staff.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() =>
+                    setLeaveStaff((prev) =>
+                      prev.includes(s.id) ? prev.filter((x) => x !== s.id) : [...prev, s.id],
+                    )
+                  }
+                  className={`rounded-full px-3 py-1.5 text-sm border transition ${
+                    leaveStaff.includes(s.id)
+                      ? 'bg-peach text-white border-peach'
+                      : 'bg-cloud border-line text-ink/70'
+                  }`}
+                >
+                  {s.name}
+                  {groupLabel[s.group] ? (
+                    <span className="opacity-70 text-xs ml-1">·{groupLabel[s.group]}</span>
+                  ) : null}
+                </button>
+              ))}
+              {schedule.staff.length === 0 && (
+                <p className="text-sm text-ink/50">請先在上方新增人員。</p>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="mb-4">
+            <div className="flex flex-wrap gap-2 mb-2">
+              <button
+                type="button"
+                onClick={() => setLeaveTitles(rowStyles.map((r) => r.id))}
+                className="text-xs rounded-full bg-mist px-3 py-1 hover:bg-line"
+              >
+                全選職稱
+              </button>
+              <button
+                type="button"
+                onClick={() => setLeaveTitles([])}
+                className="text-xs rounded-full bg-mist px-3 py-1 hover:bg-line"
+              >
+                清空
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {rowStyles.map((r) => {
+                const count = schedule.staff.filter((s) => s.group === r.id).length
+                const on = leaveTitles.includes(r.id)
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() =>
+                      setLeaveTitles((prev) =>
+                        prev.includes(r.id) ? prev.filter((x) => x !== r.id) : [...prev, r.id],
+                      )
+                    }
+                    className={`rounded-full px-3 py-1.5 text-sm border transition ${
+                      on
+                        ? 'bg-peach text-white border-peach'
+                        : 'bg-cloud border-line text-ink/70'
+                    }`}
+                    style={on ? undefined : { backgroundColor: `${r.color}aa` }}
+                  >
+                    {r.label}
+                    <span className="opacity-70 text-xs ml-1">({count})</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        <p className="text-xs text-ink/50 mb-4">
+          將套用 {leaveTargetIds.length} 人
+          {leaveTargetIds.length > 0 && (
+            <>
+              ：
+              {schedule.staff
+                .filter((s) => leaveTargetIds.includes(s.id))
+                .map((s) => s.name)
+                .join('、')}
+            </>
+          )}
+        </p>
+
+        <button
+          type="button"
+          onClick={applyAutoLeave}
+          disabled={leaveTargetIds.length === 0 || leaveDaysPerPerson <= 0}
+          className="w-full rounded-2xl bg-peach px-4 py-3 text-white font-medium hover:brightness-105 disabled:opacity-40"
+        >
+          自動排休假
+        </button>
+        {leaveResultMsg && (
+          <div
+            className={`mt-3 rounded-2xl border px-3 py-2 text-sm whitespace-pre-wrap ${
+              leaveResultMsg.includes('原因') || leaveResultMsg.includes('未排滿')
+                ? 'border-berry/25 bg-peach-soft/50 text-berry'
+                : 'border-mint/25 bg-foam text-mint-deep'
+            }`}
+          >
+            {leaveResultMsg}
           </div>
         )}
       </section>

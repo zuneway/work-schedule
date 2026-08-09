@@ -23,6 +23,7 @@ import {
   updateStaffGroup,
 } from '../lib/planner'
 import { getRowStyle, resolveRowStyles } from '../lib/staffGroups'
+import type { AppSettings } from '../lib/settings'
 import type { BoardMode, DayCell, ScheduleMonth } from '../lib/types'
 import { CellEditor } from './CellEditor'
 import { ColorPanel } from './ColorPanel'
@@ -32,6 +33,7 @@ import { ShiftBadge } from './ShiftBadge'
 interface Props {
   schedule: ScheduleMonth
   mode: BoardMode
+  settings: AppSettings
   onModeChange: (mode: BoardMode) => void
   onChange: (next: ScheduleMonth) => void
 }
@@ -59,7 +61,7 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
   return target instanceof Element && Boolean(target.closest(INTERACTIVE))
 }
 
-export function ScheduleBoard({ schedule, mode, onModeChange, onChange }: Props) {
+export function ScheduleBoard({ schedule, mode, settings, onModeChange, onChange }: Props) {
   const dim = daysInMonth(schedule.year, schedule.month)
   const days = useMemo(() => Array.from({ length: dim }, (_, i) => i + 1), [dim])
   const colCount = days.length + 1
@@ -301,7 +303,7 @@ export function ScheduleBoard({ schedule, mode, onModeChange, onChange }: Props)
         onPointerMove={onPanPointerMove}
         onPointerUp={finishPanPointer}
         onPointerCancel={finishPanPointer}
-        className={`overflow-auto rounded-3xl border border-line bg-cloud/80 shadow-sm scrollbar-soft print:overflow-visible print:shadow-none touch-none ${
+        className={`schedule-scroll overflow-auto rounded-3xl border border-line bg-cloud/80 shadow-sm scrollbar-soft print:overflow-visible print:shadow-none touch-none ${
           browsing
             ? panning
               ? 'cursor-grabbing select-none'
@@ -321,25 +323,34 @@ export function ScheduleBoard({ schedule, mode, onModeChange, onChange }: Props)
                 <th key={`ev-${d}`} className="px-0.5 py-1 border-b border-line min-w-11">
                   {browsing ? (
                     <div
-                      className={`w-full min-h-9 rounded-lg px-0.5 py-1 text-[10px] font-medium leading-tight flex items-center justify-center ${
+                      className={`event-export-label w-full min-h-9 rounded-lg px-0.5 py-1 text-[10px] font-medium leading-tight flex items-center justify-center ${
                         eventLane[d] ? 'bg-mint/15 text-mint-deep' : 'text-ink/25'
                       }`}
                     >
                       {eventLane[d] || '·'}
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      title={eventLane[d] ? `活動：${eventLane[d]}（點擊編輯）` : '點擊新增活動'}
-                      onClick={() => setEventEditDay(d)}
-                      className={`w-full min-h-9 rounded-lg px-0.5 py-1 text-[10px] font-medium leading-tight transition hover:ring-2 hover:ring-mint/40 ${
-                        eventLane[d]
-                          ? 'bg-mint/15 text-mint-deep'
-                          : 'text-ink/25 hover:bg-mist'
-                      }`}
-                    >
-                      {eventLane[d] || '+'}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        title={eventLane[d] ? `活動：${eventLane[d]}（點擊編輯）` : '點擊新增活動'}
+                        onClick={() => setEventEditDay(d)}
+                        className={`no-export no-print w-full min-h-9 rounded-lg px-0.5 py-1 text-[10px] font-medium leading-tight transition hover:ring-2 hover:ring-mint/40 ${
+                          eventLane[d]
+                            ? 'bg-mint/15 text-mint-deep'
+                            : 'text-ink/25 hover:bg-mist'
+                        }`}
+                      >
+                        {eventLane[d] || '+'}
+                      </button>
+                      <div
+                        className={`event-export-label view-export-only w-full min-h-9 rounded-lg px-0.5 py-1 text-[10px] font-medium leading-tight items-center justify-center ${
+                          eventLane[d] ? 'bg-mint/15 text-mint-deep' : 'text-ink/25'
+                        }`}
+                      >
+                        {eventLane[d] || '·'}
+                      </div>
+                    </>
                   )}
                 </th>
               ))}
@@ -347,7 +358,7 @@ export function ScheduleBoard({ schedule, mode, onModeChange, onChange }: Props)
             <tr>
               <th className="sticky left-0 z-20 bg-cloud px-3 py-2 text-left font-display border-b border-line">
                 人員
-                <span className="block text-[10px] font-body font-normal text-ink/40 mt-0.5">
+                <span className="no-export no-print block text-[10px] font-body font-normal text-ink/40 mt-0.5">
                   {browsing ? '瀏覽：拖曳移動畫面' : '列間 ＋ 可插入・可改名'}
                 </span>
               </th>
@@ -404,49 +415,64 @@ export function ScheduleBoard({ schedule, mode, onModeChange, onChange }: Props)
                   >
                     {browsing ? (
                       <div className="flex items-center gap-1.5 px-1 py-1">
-                        <span className="w-[5.5rem] truncate text-sm font-medium">{s.name}</span>
-                        <span className="text-[10px] text-ink/55 truncate max-w-[4.5rem]">
+                        <span className="export-staff-name min-w-[5.5rem] text-sm font-medium">
+                          {s.name}
+                        </span>
+                        <span className="export-group-label text-[10px] text-ink/55">
                           {groupLabel}
                         </span>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-1">
-                        <input
-                          value={s.name}
-                          title="點擊改名"
-                          onChange={(e) => onChange(renameStaff(schedule, s.id, e.target.value))}
-                          onBlur={(e) => {
-                            const trimmed = e.target.value.trim()
-                            if (!trimmed) onChange(renameStaff(schedule, s.id, '未命名'))
-                            else if (trimmed !== s.name) onChange(renameStaff(schedule, s.id, trimmed))
-                          }}
-                          className="w-[5.5rem] rounded-lg border border-transparent bg-white/55 px-1.5 py-1 text-sm font-medium truncate focus:border-mint/40 focus:bg-white cursor-text"
-                        />
-                        <select
-                          value={groupValue}
-                          title="列別"
-                          onChange={(e) => onChange(updateStaffGroup(schedule, s.id, e.target.value))}
-                          className="max-w-[4.5rem] rounded-lg border border-black/5 bg-white/50 px-0.5 py-1 text-[10px] cursor-pointer"
-                        >
-                          {rowStyles.map((g) => (
-                            <option key={g.id} value={g.id}>
-                              {g.label}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          title="刪除人員"
-                          onClick={() => {
-                            if (window.confirm(`確定刪除「${s.name}」？`)) {
-                              onChange(removeStaff(schedule, s.id))
+                      <>
+                        <div className="no-export no-print flex items-center gap-1">
+                          <input
+                            value={s.name}
+                            title="點擊改名"
+                            onChange={(e) => onChange(renameStaff(schedule, s.id, e.target.value))}
+                            onBlur={(e) => {
+                              const trimmed = e.target.value.trim()
+                              if (!trimmed) onChange(renameStaff(schedule, s.id, '未命名'))
+                              else if (trimmed !== s.name)
+                                onChange(renameStaff(schedule, s.id, trimmed))
+                            }}
+                            className="w-[5.5rem] rounded-lg border border-transparent bg-white/55 px-1.5 py-1 text-sm font-medium truncate focus:border-mint/40 focus:bg-white cursor-text"
+                          />
+                          <select
+                            value={groupValue}
+                            title="列別"
+                            onChange={(e) =>
+                              onChange(updateStaffGroup(schedule, s.id, e.target.value))
                             }
-                          }}
-                          className="shrink-0 rounded-full h-5 w-5 text-[11px] text-berry/80 hover:bg-white/70 cursor-pointer"
-                        >
-                          ×
-                        </button>
-                      </div>
+                            className="max-w-[4.5rem] rounded-lg border border-black/5 bg-white/50 px-0.5 py-1 text-[10px] cursor-pointer"
+                          >
+                            {rowStyles.map((g) => (
+                              <option key={g.id} value={g.id}>
+                                {g.label}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            title="刪除人員"
+                            onClick={() => {
+                              if (window.confirm(`確定刪除「${s.name}」？`)) {
+                                onChange(removeStaff(schedule, s.id))
+                              }
+                            }}
+                            className="shrink-0 rounded-full h-5 w-5 text-[11px] text-berry/80 hover:bg-white/70 cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        </div>
+                        <div className="view-export-only items-center gap-1.5 px-1 py-1">
+                          <span className="export-staff-name min-w-[5.5rem] text-sm font-medium">
+                            {s.name}
+                          </span>
+                          <span className="export-group-label text-[10px] text-ink/55">
+                            {groupLabel}
+                          </span>
+                        </div>
+                      </>
                     )}
                   </td>
                   {days.map((d) => {
@@ -496,28 +522,36 @@ export function ScheduleBoard({ schedule, mode, onModeChange, onChange }: Props)
                   <td key={`duty-${d}`} className="border-b border-line p-1 text-center">
                     {browsing ? (
                       <div
-                        className="w-full min-w-10 rounded-lg bg-white/70 border border-black/10 px-0.5 py-1.5 text-center font-display text-sm"
+                        className="w-full min-w-10 rounded-lg px-0.5 py-1.5 text-center font-display text-sm"
                         style={{ color: readableText(colors.duty) }}
                       >
                         {code || '·'}
                       </div>
                     ) : (
-                      <select
-                        value={code}
-                        title="值日生代號 A–Z（不需對應人名）"
-                        onChange={(e) =>
-                          onChange(setDutyDay(schedule, d, e.target.value || null))
-                        }
-                        className="w-full min-w-10 appearance-none rounded-lg bg-white/70 border border-black/10 px-0.5 py-1.5 text-center font-display text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-mint/30"
-                        style={{ color: readableText(colors.duty) }}
-                      >
-                        <option value="">·</option>
-                        {DUTY_CODES.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
+                      <>
+                        <select
+                          value={code}
+                          title="值日生代號 A–Z（不需對應人名）"
+                          onChange={(e) =>
+                            onChange(setDutyDay(schedule, d, e.target.value || null))
+                          }
+                          className="no-export no-print w-full min-w-10 appearance-none rounded-lg bg-white/70 border border-black/10 px-0.5 py-1.5 text-center font-display text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-mint/30"
+                          style={{ color: readableText(colors.duty) }}
+                        >
+                          <option value="">·</option>
+                          {DUTY_CODES.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                        <div
+                          className="view-export-only view-export-block w-full min-w-10 rounded-lg px-0.5 py-1.5 text-center font-display text-sm"
+                          style={{ color: readableText(colors.duty) }}
+                        >
+                          {code || '·'}
+                        </div>
+                      </>
                     )}
                   </td>
                 )
@@ -527,7 +561,7 @@ export function ScheduleBoard({ schedule, mode, onModeChange, onChange }: Props)
         </table>
       </div>
 
-      <div className="flex flex-wrap gap-2 text-xs text-ink/60">
+      <div className="no-export no-print flex flex-wrap gap-2 text-xs text-ink/60">
         {SHIFT_COLOR_LABELS.map(({ key, label }) => (
           <span
             key={key}
@@ -557,6 +591,7 @@ export function ScheduleBoard({ schedule, mode, onModeChange, onChange }: Props)
           staffName={editingStaff.name}
           day={edit.day}
           initial={schedule.cells[edit.staffId]?.[edit.day]}
+          settings={settings}
           onClose={() => setEdit(null)}
           onSave={(cell: DayCell) => {
             onChange(setCell(schedule, edit.staffId, edit.day, cell))

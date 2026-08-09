@@ -13,7 +13,7 @@ export function ShiftBadge({
   const palette = mergeColors(colors)
 
   if (!cell || cell.kind === 'EMPTY') {
-    return <span className="text-ink/20 text-xs">·</span>
+    return <span className="shift-badge shift-badge-empty text-ink/20 text-xs">·</span>
   }
 
   if (cell.kind === 'CUSTOM' || cell.kind === 'SPLIT') {
@@ -26,7 +26,7 @@ export function ShiftBadge({
         : cell.note || '自訂'
     return (
       <span
-        className={`inline-flex whitespace-pre-line text-center leading-tight font-medium rounded-lg px-0.5 py-0.5 ${
+        className={`shift-badge shift-badge-custom inline-flex max-w-full max-h-full overflow-hidden whitespace-pre-line text-center leading-tight font-medium rounded-lg px-0.5 py-0.5 ${
           compact ? 'text-[8px]' : 'text-[10px]'
         }`}
         style={{ backgroundColor: bg, color: readableText(bg) }}
@@ -40,7 +40,7 @@ export function ShiftBadge({
   const text = cell.kind === 'OFF' ? '休' : cell.kind === 'STAR' ? '★' : cell.kind
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-full font-display font-semibold ${
+      className={`shift-badge shift-badge-code inline-flex items-center justify-center rounded-full font-display font-semibold shrink-0 ${
         compact ? 'h-7 w-7 text-xs' : 'h-8 min-w-8 px-2 text-sm'
       }`}
       style={{ backgroundColor: bg, color: readableText(bg) }}

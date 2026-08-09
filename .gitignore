@@ -15,3 +15,5 @@ fixtures/*
 !fixtures/schedule.jpg
 !fixtures/schedule.png
 !fixtures/.gitkeep
+# 本機匯出預覽產物
+public/export-preview/
