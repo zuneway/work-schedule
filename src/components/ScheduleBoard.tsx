@@ -212,41 +212,40 @@ export function ScheduleBoard({ schedule, mode, settings, onModeChange, onChange
       <div id="schedule-export-root" className="space-y-4 bg-cloud/90 rounded-3xl p-3 md:p-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl md:text-3xl text-mint-deep leading-none flex flex-wrap items-baseline gap-x-1">
-            <input
-              type="number"
-              min={2000}
-              max={2100}
-              value={schedule.year}
-              disabled={browsing}
-              onChange={(e) =>
-                onChange(setYearMonth(schedule, Number(e.target.value) || schedule.year, schedule.month))
-              }
-              className="ym-plain ym-plain-year no-export font-display text-2xl md:text-3xl text-mint-deep text-right disabled:opacity-100"
-              title={browsing ? '瀏覽模式' : '點擊編輯年份'}
-              aria-label="年份"
-            />
-            <span className="ym-static" aria-hidden="true">
-              {schedule.year}
+          <h2 className="font-display text-2xl md:text-3xl text-mint-deep leading-none">
+            <span className="no-export no-print inline-flex flex-wrap items-baseline gap-x-1">
+              <input
+                type="number"
+                min={2000}
+                max={2100}
+                value={schedule.year}
+                disabled={browsing}
+                onChange={(e) =>
+                  onChange(setYearMonth(schedule, Number(e.target.value) || schedule.year, schedule.month))
+                }
+                className="ym-plain ym-plain-year font-display text-2xl md:text-3xl text-mint-deep text-right disabled:opacity-100"
+                title={browsing ? '瀏覽模式' : '點擊編輯年份'}
+                aria-label="年份"
+              />
+              <span>年</span>
+              <input
+                type="number"
+                min={1}
+                max={12}
+                value={schedule.month}
+                disabled={browsing}
+                onChange={(e) =>
+                  onChange(setYearMonth(schedule, schedule.year, Number(e.target.value) || schedule.month))
+                }
+                className="ym-plain ym-plain-month font-display text-2xl md:text-3xl text-mint-deep text-center disabled:opacity-100"
+                title={browsing ? '瀏覽模式' : '點擊編輯月份'}
+                aria-label="月份"
+              />
+              <span>月 班表</span>
             </span>
-            <span>年</span>
-            <input
-              type="number"
-              min={1}
-              max={12}
-              value={schedule.month}
-              disabled={browsing}
-              onChange={(e) =>
-                onChange(setYearMonth(schedule, schedule.year, Number(e.target.value) || schedule.month))
-              }
-              className="ym-plain ym-plain-month no-export font-display text-2xl md:text-3xl text-mint-deep text-center disabled:opacity-100"
-              title={browsing ? '瀏覽模式' : '點擊編輯月份'}
-              aria-label="月份"
-            />
-            <span className="ym-static" aria-hidden="true">
-              {schedule.month}
+            <span className="view-export-only view-export-block export-title">
+              {schedule.year}年{schedule.month}月 班表
             </span>
-            <span>月 班表</span>
           </h2>
           <p className="text-sm text-ink/60 mt-1">
             {schedule.notes.shiftA} · {schedule.notes.shiftP} · 用餐 {schedule.notes.mealMinutes} 分

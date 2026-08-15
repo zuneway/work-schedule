@@ -408,9 +408,6 @@ html, body {
 #print-sheet .no-print {
   display: none !important;
 }
-#print-sheet .ym-static {
-  display: inline !important;
-}
 #print-sheet .view-export-only {
   display: flex !important;
   align-items: center;
@@ -420,8 +417,15 @@ html, body {
 }
 #print-sheet .view-export-only.view-export-block {
   display: block !important;
-  text-align: center;
+  text-align: left;
   max-width: none;
+}
+#print-sheet .export-title {
+  display: block !important;
+  font-size: 9pt !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  max-width: none !important;
 }
 #print-sheet h2 {
   font-size: 9pt !important;
@@ -496,9 +500,6 @@ function prepareCloneForPrint(root: HTMLElement): HTMLElement {
   clone.id = 'print-sheet'
   clone.querySelectorAll('.no-export, .no-print').forEach((el) => el.remove())
   clone.querySelectorAll('.ym-plain').forEach((el) => el.remove())
-  clone.querySelectorAll('.ym-static').forEach((el) => {
-    ;(el as HTMLElement).style.display = 'inline'
-  })
   clone.querySelectorAll('.view-export-only').forEach((el) => {
     const htmlEl = el as HTMLElement
     htmlEl.style.display = htmlEl.classList.contains('view-export-block') ? 'block' : 'flex'

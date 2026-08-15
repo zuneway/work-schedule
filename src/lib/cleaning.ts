@@ -21,7 +21,7 @@ export type CleaningConfig = {
   assignments: Record<string, string>
 }
 
-const STORAGE_KEY = 'work-schedule:cleaning:v8'
+const STORAGE_KEY = 'work-schedule:cleaning:v9'
 
 /**
  * 版面比例對應 store-floorplan.png（768×1024）
@@ -76,33 +76,91 @@ export const DEFAULT_ZONES: CleaningZone[] = [
 /** 紅線位置（%） */
 export const RED_LINE_TOP = 48
 
+const MIN_ZONE = 3
+
+function asFinite(n: unknown, fallback: number): number {
+  return typeof n === 'number' && Number.isFinite(n) ? n : fallback
+}
+
+function clampZoneGeom(
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+): Pick<CleaningZone, 'left' | 'top' | 'width' | 'height'> {
+  const w = Math.max(MIN_ZONE, Math.min(100, width))
+  const h = Math.max(MIN_ZONE, Math.min(100, height))
+  const l = Math.max(0, Math.min(100 - w, left))
+  const t = Math.max(0, Math.min(100 - h, top))
+  return {
+    left: Math.round(l * 100) / 100,
+    top: Math.round(t * 100) / 100,
+    width: Math.round(w * 100) / 100,
+    height: Math.round(h * 100) / 100,
+  }
+}
+
+export function normalizeCleaningZone(
+  raw: Partial<CleaningZone> | null | undefined,
+  fallback?: CleaningZone,
+): CleaningZone | null {
+  if (!raw || typeof raw.id !== 'string' || !raw.id) return null
+  const name =
+    typeof raw.name === 'string' && raw.name.trim()
+      ? raw.name.trim()
+      : (fallback?.name ?? '區塊')
+  const room: CleaningRoom =
+    raw.room === 'A' || raw.room === 'B'
+      ? raw.room
+      : (fallback?.room ?? 'A')
+  const geom = clampZoneGeom(
+    asFinite(raw.left, fallback?.left ?? 10),
+    asFinite(raw.top, fallback?.top ?? 10),
+    asFinite(raw.width, fallback?.width ?? 12),
+    asFinite(raw.height, fallback?.height ?? 8),
+  )
+  const shape = raw.shape === 'circle' || fallback?.shape === 'circle' ? 'circle' as const : undefined
+  const assignable =
+    raw.assignable === false || fallback?.assignable === false ? false : undefined
+  return {
+    id: raw.id,
+    name,
+    room,
+    ...geom,
+    ...(shape ? { shape } : {}),
+    ...(assignable === false ? { assignable: false } : {}),
+  }
+}
+
+export function roomForTop(top: number, height: number): CleaningRoom {
+  return top + height / 2 < RED_LINE_TOP ? 'A' : 'B'
+}
+
 export function loadCleaningConfig(): CleaningConfig {
   try {
     const raw =
       persist.getItem(STORAGE_KEY) ??
+      persist.getItem('work-schedule:cleaning:v8') ??
       persist.getItem('work-schedule:cleaning:v7') ??
       persist.getItem('work-schedule:cleaning:v6')
     if (!raw) {
       return { zones: structuredClone(DEFAULT_ZONES), assignments: {} }
     }
     const parsed = JSON.parse(raw) as Partial<CleaningConfig>
-    const defaults = structuredClone(DEFAULT_ZONES)
-    const byId = new Map(
-      (Array.isArray(parsed.zones) ? parsed.zones : [])
-        .filter((z) => z && typeof z === 'object' && typeof (z as CleaningZone).id === 'string')
-        .map((z) => [(z as CleaningZone).id, z as CleaningZone]),
-    )
-    const zones = defaults.map((d) => {
-      const saved = byId.get(d.id)
-      if (!saved) return d
-      return {
-        ...d,
-        name:
-          typeof saved.name === 'string' && saved.name.trim()
-            ? saved.name.trim()
-            : d.name,
-      }
-    })
+    const defaultsById = new Map(DEFAULT_ZONES.map((z) => [z.id, z]))
+    const savedList = Array.isArray(parsed.zones) ? parsed.zones : []
+    const zones =
+      savedList.length > 0
+        ? savedList
+            .map((z) =>
+              normalizeCleaningZone(
+                z as Partial<CleaningZone>,
+                defaultsById.get((z as CleaningZone)?.id),
+              ),
+            )
+            .filter((z): z is CleaningZone => Boolean(z))
+        : structuredClone(DEFAULT_ZONES)
+
     const assignableIds = new Set(
       zones.filter((z) => z.assignable !== false).map((z) => z.id),
     )
@@ -128,6 +186,12 @@ export function saveCleaningConfig(config: CleaningConfig): void {
         id: z.id,
         name: z.name,
         room: z.room,
+        left: z.left,
+        top: z.top,
+        width: z.width,
+        height: z.height,
+        ...(z.shape ? { shape: z.shape } : {}),
+        ...(z.assignable === false ? { assignable: false } : {}),
       })),
       assignments: config.assignments,
     }),
@@ -142,6 +206,33 @@ export function resetCleaningConfig(): CleaningConfig {
   saveCleaningConfig(next)
   return next
 }
+
+/** 新增可編輯區塊（位置可再拖動調整） */
+export function createCleaningZone(partial?: Partial<CleaningZone>): CleaningZone {
+  const width = asFinite(partial?.width, 14)
+  const height = asFinite(partial?.height, 8)
+  const left = asFinite(partial?.left, 38)
+  const top = asFinite(partial?.top, 18)
+  const geom = clampZoneGeom(left, top, width, height)
+  const name =
+    typeof partial?.name === 'string' && partial.name.trim()
+      ? partial.name.trim()
+      : '新區塊'
+  const zone: CleaningZone = {
+    id:
+      typeof partial?.id === 'string' && partial.id
+        ? partial.id
+        : `zone-${crypto.randomUUID().slice(0, 8)}`,
+    name,
+    room: partial?.room === 'A' || partial?.room === 'B' ? partial.room : roomForTop(geom.top, geom.height),
+    ...geom,
+  }
+  if (partial?.shape === 'circle') zone.shape = 'circle'
+  if (partial?.assignable === false) zone.assignable = false
+  return zone
+}
+
+export { clampZoneGeom, MIN_ZONE }
 
 export const STAFF_PALETTE = [
   '#3fad8c',

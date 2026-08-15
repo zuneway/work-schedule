@@ -139,19 +139,10 @@ body::before {
   min-width: 3ch;
 }
 
-/* 畫面用 input；匯出／列印改顯示純文字，避免 2026 末位被裁切 */
-.ym-static {
-  display: none;
-}
-
-.is-exporting .ym-static,
-body.printing-schedule .ym-static {
-  display: inline;
-}
-
+/* 畫面用 input；匯出改顯示 .export-title 純文字 */
 .is-exporting .ym-plain,
 body.printing-schedule .ym-plain {
-  display: none;
+  display: none !important;
 }
 
 /* 畫面隱藏、匯出／列印才顯示（純檢視文字） */
@@ -208,8 +199,16 @@ body.printing-schedule .view-export-only.view-export-block {
 }
 #schedule-export-root.is-a4-export h2 {
   margin: 0 !important;
-  line-height: 1.1 !important;
+  line-height: 1.15 !important;
   padding: 0 !important;
+  white-space: nowrap !important;
+}
+#schedule-export-root.is-a4-export .export-title {
+  display: block !important;
+  font-size: 1.35rem !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.02em !important;
+  white-space: nowrap !important;
 }
 #schedule-export-root.is-a4-export.space-y-4 > :not([hidden]) ~ :not([hidden]),
 #schedule-export-root.is-a4-export .space-y-4 > :not([hidden]) ~ :not([hidden]) {
@@ -440,4 +439,13 @@ body.printing-schedule .sticky {
   #schedule-export-root .min-h-11 {
     min-height: 3.6mm !important;
   }
+}
+
+/* 清潔圖匯出：負責人加大加粗加黑 */
+#cleaning-export-root.is-cleaning-export .cleaning-export-assignee {
+  color: #111111 !important;
+  font-weight: 800 !important;
+  font-size: 14px !important;
+  line-height: 1.15 !important;
+  -webkit-text-stroke: 0.2px #111111;
 }
