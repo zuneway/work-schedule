@@ -1,10 +1,12 @@
-const { app, BrowserWindow, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, shell } = require('electron')
 const http = require('node:http')
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || 'http://127.0.0.1:5173'
+/** 固定埠，避免每次啟動換成新 origin 導致瀏覽器 localStorage 被清空 */
+const STATIC_PORT = 17865
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -31,6 +33,68 @@ let mainWindow = null
 
 function distRoot() {
   return path.join(__dirname, '..', 'dist')
+}
+
+function storeFilePath() {
+  return path.join(app.getPath('userData'), 'autosave-store.json')
+}
+
+function readStore() {
+  try {
+    const raw = fs.readFileSync(storeFilePath(), 'utf8')
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed
+  } catch {
+    /* missing or corrupt */
+  }
+  return {}
+}
+
+function writeStore(data) {
+  const file = storeFilePath()
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, JSON.stringify(data), 'utf8')
+}
+
+function registerStorageIpc() {
+  ipcMain.on('ws:storage-get', (event, key) => {
+    if (typeof key !== 'string') {
+      event.returnValue = null
+      return
+    }
+    const value = readStore()[key]
+    event.returnValue = typeof value === 'string' ? value : null
+  })
+
+  ipcMain.on('ws:storage-set', (event, key, value) => {
+    if (typeof key !== 'string' || typeof value !== 'string') {
+      event.returnValue = false
+      return
+    }
+    const next = readStore()
+    next[key] = value
+    try {
+      writeStore(next)
+      event.returnValue = true
+    } catch {
+      event.returnValue = false
+    }
+  })
+
+  ipcMain.on('ws:storage-remove', (event, key) => {
+    if (typeof key !== 'string') {
+      event.returnValue = false
+      return
+    }
+    const next = readStore()
+    delete next[key]
+    try {
+      writeStore(next)
+      event.returnValue = true
+    } catch {
+      event.returnValue = false
+    }
+  })
 }
 
 function startStaticServer() {
@@ -62,13 +126,8 @@ function startStaticServer() {
       }
     })
     server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const addr = server.address()
-      if (!addr || typeof addr === 'string') {
-        reject(new Error('failed to bind static server'))
-        return
-      }
-      resolve({ server, url: `http://127.0.0.1:${addr.port}/` })
+    server.listen(STATIC_PORT, '127.0.0.1', () => {
+      resolve({ server, url: `http://127.0.0.1:${STATIC_PORT}/` })
     })
   })
 }
@@ -82,9 +141,11 @@ async function createWindow() {
     title: '班表小幫手',
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      partition: 'persist:work-schedule',
     },
   })
 
@@ -103,12 +164,25 @@ async function createWindow() {
   await mainWindow.loadURL(url)
 }
 
-app.whenReady().then(async () => {
-  await createWindow()
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) void createWindow()
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.focus()
+    }
   })
-})
+
+  app.whenReady().then(async () => {
+    registerStorageIpc()
+    await createWindow()
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) void createWindow()
+    })
+  })
+}
 
 app.on('window-all-closed', () => {
   if (staticServer) {

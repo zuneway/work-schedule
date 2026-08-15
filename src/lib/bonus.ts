@@ -1,3 +1,5 @@
+import { persist } from './persist'
+
 export type BonusShare = {
   id: string
   /** 占比名稱（＝評分項目名稱） */
@@ -96,7 +98,7 @@ export function pruneScores(
 
 export function loadBonusConfig(): BonusConfig {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = persist.getItem(STORAGE_KEY)
     if (!raw) return structuredClone(DEFAULT_BONUS)
     const parsed = JSON.parse(raw) as Partial<BonusConfig> & {
       metrics?: { id: string; name: string }[]
@@ -156,7 +158,7 @@ export function saveBonusConfig(config: BonusConfig): void {
       config.shares.map((s) => s.id),
     ),
   }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned))
+  persist.setItem(STORAGE_KEY, JSON.stringify(cleaned))
 }
 
 export function sumPercents(shares: BonusShare[]): number {

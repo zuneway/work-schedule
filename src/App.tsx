@@ -66,8 +66,25 @@ export default function App() {
 
   useEffect(() => {
     scheduleRef.current = schedule
-    saveSchedule(schedule)
+    const t = window.setTimeout(() => saveSchedule(schedule), 250)
+    return () => window.clearTimeout(t)
   }, [schedule])
+
+  useEffect(() => {
+    function flush() {
+      saveSchedule(scheduleRef.current)
+      saveSettings(settingsRef.current)
+    }
+    function onVisibility() {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
 
   useEffect(() => {
     settingsRef.current = settings

@@ -557,6 +557,24 @@ export function ScheduleBoard({ schedule, mode, settings, onModeChange, onChange
                 )
               })}
             </tr>
+            <tr className="no-export no-print">
+              <td className="sticky left-0 z-10 bg-cloud px-3 py-2 text-left font-display border-b border-line">
+                日期
+              </td>
+              {days.map((d) => (
+                <td
+                  key={`duty-date-${d}`}
+                  className={`border-b border-line px-1 py-2 text-center ${
+                    isWeekend(schedule.year, schedule.month, d) ? 'text-berry' : 'text-ink/70'
+                  }`}
+                >
+                  <div className="font-display text-base leading-none">{d}</div>
+                  <div className="text-[11px] mt-0.5">
+                    週{weekdayLabel(schedule.year, schedule.month, d)}
+                  </div>
+                </td>
+              ))}
+            </tr>
           </tbody>
         </table>
       </div>

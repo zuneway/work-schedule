@@ -1,3 +1,5 @@
+import { persist } from './persist'
+
 export type CleaningRoom = 'A' | 'B'
 
 export type CleaningZone = {
@@ -77,9 +79,9 @@ export const RED_LINE_TOP = 48
 export function loadCleaningConfig(): CleaningConfig {
   try {
     const raw =
-      localStorage.getItem(STORAGE_KEY) ??
-      localStorage.getItem('work-schedule:cleaning:v7') ??
-      localStorage.getItem('work-schedule:cleaning:v6')
+      persist.getItem(STORAGE_KEY) ??
+      persist.getItem('work-schedule:cleaning:v7') ??
+      persist.getItem('work-schedule:cleaning:v6')
     if (!raw) {
       return { zones: structuredClone(DEFAULT_ZONES), assignments: {} }
     }
@@ -119,7 +121,7 @@ export function loadCleaningConfig(): CleaningConfig {
 }
 
 export function saveCleaningConfig(config: CleaningConfig): void {
-  localStorage.setItem(
+  persist.setItem(
     STORAGE_KEY,
     JSON.stringify({
       zones: config.zones.map((z) => ({

@@ -1,10 +1,12 @@
+import { persist } from './persist'
+
 const STORAGE_KEY = 'work-schedule:download-names:v1'
 
 type NameMap = Record<string, number>
 
 function loadMap(): NameMap {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = persist.getItem(STORAGE_KEY)
     if (!raw) return {}
     const parsed = JSON.parse(raw) as unknown
     if (!parsed || typeof parsed !== 'object') return {}
@@ -16,7 +18,7 @@ function loadMap(): NameMap {
 
 function saveMap(map: NameMap): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(map))
+    persist.setItem(STORAGE_KEY, JSON.stringify(map))
   } catch {
     /* ignore quota */
   }

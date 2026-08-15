@@ -1,3 +1,5 @@
+import { persist } from './persist'
+
 export type KeyShortcut = {
   ctrl: boolean
   alt: boolean
@@ -133,7 +135,7 @@ function parseShortcut(raw: unknown): KeyShortcut | null {
 
 export function loadSettings(): AppSettings {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = persist.getItem(KEY)
     if (!raw) return structuredClone(DEFAULT_SETTINGS)
     const parsed = JSON.parse(raw) as Partial<AppSettings>
     return {
@@ -154,7 +156,7 @@ export function loadSettings(): AppSettings {
 }
 
 export function saveSettings(settings: AppSettings): void {
-  localStorage.setItem(KEY, JSON.stringify(settings))
+  persist.setItem(KEY, JSON.stringify(settings))
 }
 
 export function resetSettings(): AppSettings {
